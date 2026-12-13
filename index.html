@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Natpis na slici</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Natpis">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#111111">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Oswald:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; --bg:#111; --panel:#1c1c1e; --line:#333; --txt:#f4f4f4; --mut:#9a9a9f; --acc:#ff3fb4; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.4 -apple-system, system-ui, Roboto, sans-serif;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  main { max-width:520px; margin:0 auto; padding:12px 12px 120px; }
+  h1 { font-size:18px; margin:4px 0 12px; }
+  .pick { display:block; text-align:center; border:2px dashed var(--line); border-radius:14px; padding:48px 16px; cursor:pointer; }
+  .pick b { display:block; font-size:20px; margin-bottom:6px; }
+  input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+  #stage { position:sticky; top:0; z-index:2; background:var(--bg); padding:6px 0; text-align:center; }
+  canvas { max-width:100%; max-height:52vh; border-radius:10px; touch-action:pan-y; display:inline-block; vertical-align:top; }
+  body:has(textarea:focus) canvas { max-height:26vh; }
+  body:has(textarea:focus) .hint, body:has(textarea:focus) #bar { display:none; }
+  .hint { color:var(--mut); font-size:13px; margin:6px 0 0; }
+  section { background:var(--panel); border-radius:14px; padding:12px; margin-top:10px; }
+  label.t { display:block; font-size:13px; color:var(--mut); margin-bottom:6px; }
+  textarea { width:100%; background:#000; color:var(--txt); border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit; resize:vertical; }
+  .seg { display:flex; gap:6px; }
+  button { font:inherit; color:var(--txt); background:#2c2c2e; border:1px solid var(--line); border-radius:10px; padding:10px 8px; flex:1; cursor:pointer; }
+  button.on { border-color:var(--acc); background:#3a1a2e; }
+  input[type=range] { width:100%; accent-color:var(--acc); margin:2px 0 10px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .row input[type=checkbox] { width:22px; height:22px; accent-color:var(--acc); }
+  #bar { position:fixed; left:0; right:0; bottom:0; background:rgba(17,17,17,.96); border-top:1px solid var(--line);
+         padding:10px 12px calc(10px + env(safe-area-inset-bottom)); z-index:3; }
+  #bar .seg { max-width:496px; margin:0 auto; }
+  #save { background:var(--acc); border-color:var(--acc); color:#000; font-weight:700; flex:2; }
+  #msg { max-width:496px; margin:0 auto 6px; font-size:13px; color:var(--mut); text-align:center; }
+  #msg:empty { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Natpis na slici</h1>
+  <label class="pick" id="pick" for="file"><b>Izaberi sliku</b>Iz galerije ili kamere</label>
+  <input type="file" id="file" accept="image/*">
+
+  <div id="editor" hidden>
+    <div id="stage">
+      <canvas id="view"></canvas>
+      <p class="hint">Prstom povuci tekst ili okvir tablice da ga pomeriš.</p>
+    </div>
+
+    <section>
+      <label class="t" for="text">Tekst (svaki novi red je nov red na slici)</label>
+      <textarea id="text" rows="3" placeholder="NOV AUTO&#10;POLIRANJE POJEDINIH DELOVA"></textarea>
+    </section>
+
+    <section>
+      <label class="t">Veličina redova</label>
+      <div class="seg" id="mode">
+        <button data-v="auto" class="on">Auto</button>
+        <button data-v="head">Prvi veći</button>
+        <button data-v="same">Svi isti</button>
+      </div>
+      <label class="t" style="margin-top:12px" for="size">Veličina</label>
+      <input type="range" id="size" min="50" max="130" value="100">
+      <label class="t" for="edge">Crna ivica i senka</label>
+      <input type="range" id="edge" min="0" max="200" value="100">
+      <label class="t">Font</label>
+      <div class="seg" id="font">
+        <button data-v="Oswald" class="on">Oswald</button>
+        <button data-v="Anton">Anton</button>
+        <button data-v="Bebas Neue">Bebas</button>
+      </div>
+      <label class="t" style="margin-top:12px">Pozicija</label>
+      <div class="seg" id="pos">
+        <button data-v="top" class="on">Gore</button>
+        <button data-v="mid">Sredina</button>
+        <button data-v="bot">Dole</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="row"><span>Zamuti tablice</span><input type="checkbox" id="blurOn" checked></div>
+      <div id="plateTools">
+        <p class="hint" id="plateInfo"></p>
+        <div class="seg"><button id="addPlate">+ Dodaj okvir</button><button id="delPlate">Obriši okvir</button></div>
+        <label class="t" style="margin-top:12px" for="pw">Širina okvira</label>
+        <input type="range" id="pw" min="5" max="70" value="30">
+        <label class="t" for="ph">Visina okvira</label>
+        <input type="range" id="ph" min="1" max="20" value="4" step="0.2">
+      </div>
+    </section>
+
+    <section>
+      <div class="row"><span>Pojačaj fotku (tamniji plafon, jači kontrast)</span><input type="checkbox" id="fxOn" checked></div>
+    </section>
+  </div>
+</main>
+
+<div id="bar" hidden>
+  <div id="msg" role="status"></div>
+  <div class="seg">
+    <button id="other">Druga slika</button>
+    <button id="save">Sačuvaj sliku</button>
+  </div>
+</div>
+
+<script src="plate.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
